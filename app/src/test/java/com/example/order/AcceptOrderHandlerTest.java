@@ -40,7 +40,8 @@ class AcceptOrderHandlerTest {
 
     @BeforeEach
     void setup() {
-        when(sqs.sendMessage(ArgumentMatchers.<SendMessageRequest>any()))
+        // 400 系テストは sendMessage を呼ばないので lenient で宣言しておく
+        lenient().when(sqs.sendMessage(ArgumentMatchers.<SendMessageRequest>any()))
                 .thenReturn(SendMessageResponse.builder().messageId("msg-id").build());
         handler = new AcceptOrderHandler(sqs, QUEUE_URL);
     }

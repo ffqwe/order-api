@@ -41,11 +41,12 @@ class ProcessOrderHandlerBatchTest {
         var msg3 = sqsMessage("id-3", validJson("order-3"));
 
         // 2件目だけ例外を投げる
-        when(processor.process(argThat(o -> "order-1".equals(o.orderId()))))
+        // argThat は null で評価されることがあるため null チェックが必要
+        when(processor.process(argThat(o -> o != null && "order-1".equals(o.orderId()))))
                 .thenReturn(OrderProcessor.Result.COMPLETED);
-        when(processor.process(argThat(o -> "order-2".equals(o.orderId()))))
+        when(processor.process(argThat(o -> o != null && "order-2".equals(o.orderId()))))
                 .thenThrow(new RuntimeException("一時的な失敗"));
-        when(processor.process(argThat(o -> "order-3".equals(o.orderId()))))
+        when(processor.process(argThat(o -> o != null && "order-3".equals(o.orderId()))))
                 .thenReturn(OrderProcessor.Result.COMPLETED);
 
         SQSBatchResponse response = handler.handleRequest(sqsEvent(msg1, msg2, msg3), null);

@@ -76,14 +76,10 @@ Resources:
       Policies:
         - Statement:
             - Effect: Allow
-              Action:
-                - dynamodb:PutItem
-                - dynamodb:TransactWriteItems
+              Action: dynamodb:PutItem
               Resource: !GetAtt OrdersTable.Arn
             - Effect: Allow
-              Action:
-                - dynamodb:UpdateItem
-                - dynamodb:TransactWriteItems
+              Action: dynamodb:UpdateItem
               Resource: !GetAtt StockTable.Arn
       Events:
         OrderMessages:
