@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:          # deploy.yml からも同じテストを呼び出す
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true   # 続けて push したら、古い実行を止める
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: app/pom.xml
+
+      # DynamoDB Local は Testcontainers が起動する（ランナーに Docker が入っている）
+      - name: ビルドとテスト（T1〜T10）
+        run: mvn -B -f app/pom.xml verify
+
+      - name: 失敗したときだけテスト結果を保存
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: app/target/surefire-reports
+          retention-days: 7
+
+  template:
+    name: template
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: aws-actions/setup-sam@v3
+      - name: テンプレートの検証（AWS の認証は不要）
+        run: sam validate --lint --template template.yaml --region ap-northeast-1
