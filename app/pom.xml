@@ -13,10 +13,20 @@
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <log4j2.version>2.26.1</log4j2.version>
   </properties>
 
   <dependencyManagement>
     <dependencies>
+      <!-- log4j-bom を先に置き、aws-lambda-java-log4j2 が持ち込む古い
+           log4j-core（2.17.1）を 2.26.1 で上書きする -->
+      <dependency>
+        <groupId>org.apache.logging.log4j</groupId>
+        <artifactId>log4j-bom</artifactId>
+        <version>${log4j2.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
       <dependency>
         <groupId>software.amazon.awssdk</groupId>
         <artifactId>bom</artifactId>
@@ -34,7 +44,7 @@
       <dependency>
         <groupId>org.testcontainers</groupId>
         <artifactId>testcontainers-bom</artifactId>
-        <version>1.21.3</version>
+        <version>1.21.4</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>
@@ -71,11 +81,24 @@
       <version>2.19.0</version>
     </dependency>
 
-    <!-- ロギング（Lambda ランタイムが実装を提供する） -->
+    <!-- ロギング -->
+    <!-- SLF4J API。実装は log4j-slf4j2-impl が提供する -->
     <dependency>
       <groupId>org.slf4j</groupId>
       <artifactId>slf4j-api</artifactId>
       <version>2.0.17</version>
+    </dependency>
+    <!-- Lambda の CloudWatch Logs に書き込む Log4j2 アペンダー -->
+    <dependency>
+      <groupId>com.amazonaws</groupId>
+      <artifactId>aws-lambda-java-log4j2</artifactId>
+      <version>1.6.0</version>
+    </dependency>
+    <!-- SLF4J → Log4j2 ブリッジ。テストも本番も同じバインディングを使う
+         （バージョンは log4j-bom が管理） -->
+    <dependency>
+      <groupId>org.apache.logging.log4j</groupId>
+      <artifactId>log4j-slf4j2-impl</artifactId>
     </dependency>
 
     <!-- テスト -->
@@ -111,13 +134,6 @@
       <artifactId>junit-jupiter</artifactId>
       <scope>test</scope>
     </dependency>
-    <!-- テスト時のSLF4Jバインディング（Lambdaランタイム外で動かすため） -->
-    <dependency>
-      <groupId>org.slf4j</groupId>
-      <artifactId>slf4j-simple</artifactId>
-      <version>2.0.17</version>
-      <scope>test</scope>
-    </dependency>
   </dependencies>
 
   <build>
@@ -133,6 +149,14 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-shade-plugin</artifactId>
         <version>3.6.2</version>
+        <dependencies>
+          <!-- Log4j2Plugins.dat を複数 JAR からマージするトランスフォーマーを提供する -->
+          <dependency>
+            <groupId>org.apache.logging.log4j</groupId>
+            <artifactId>log4j-transform-maven-shade-plugin-extensions</artifactId>
+            <version>0.2.0</version>
+          </dependency>
+        </dependencies>
         <executions>
           <execution>
             <phase>package</phase>
@@ -150,6 +174,13 @@
                   </excludes>
                 </filter>
               </filters>
+              <transformers>
+                <!-- Log4j2Plugins.dat を複数 JAR からマージする
+                     （シェード後にアペンダーが欠落しないようにするため） -->
+                <transformer implementation="org.apache.logging.log4j.maven.plugins.shade.transformer.Log4j2PluginCacheFileTransformer"/>
+                <!-- META-INF/services/ を複数 JAR からマージする -->
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+              </transformers>
             </configuration>
           </execution>
         </executions>
